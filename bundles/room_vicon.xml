@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<!--
+  Room bundle expressed DIRECTLY IN THE VICON FRAME (z up), in centimetres.
+
+  Why this file is different from room.xml: a multimarker bundle is nothing but
+  relative geometry in the frame of marker index 0. It cannot place anything in
+  the lab: room.xml says "marker 11 is 105.5 cm from marker 0", and nothing
+  more. Registering that into vicon is a separate static transform you have to
+  get from somewhere.
+
+  So instead: treat marker 0 as a VIRTUAL marker at the vicon origin and give
+  every real marker its vicon coordinates. ar_track_alvar's FindMarkerBundles
+  estimates the bundle pose from whichever markers are visible, so marker 0
+  never has to exist physically. The pose the node then publishes is already
+  in the vicon frame and needs no registration at all.
+
+  Units: cm, to match the other bundles here. Markers are 13 cm (half = 6.5).
+
+  TODO markers 11 and 12: their vicon coordinates are not known yet. Do not
+  copy the numbers from room.xml, because those are relative to marker 0, not vicon,
+  and mixing the two frames in one file is wrong in a way nothing will warn
+  you about. Easiest way to get them: stick three retroreflective markers on
+  three corners of each AR marker and read the positions straight off vicon,
+  in mm, then divide by 10.
+-->
+<multimarker markers="2">
+
+    <!-- Virtual origin: the vicon origin itself. Never printed, never seen. -->
+    <marker index="0" status="1">
+        <corner x="6.5"  y="-6.5" z="0" />
+        <corner x="6.5"  y="6.5"  z="0" />
+        <corner x="-6.5" y="6.5"  z="0" />
+        <corner x="-6.5" y="-6.5" z="0" />
+    </marker>
+
+    <!-- Front room marker, lying flat and facing up (+z), centre at
+         (-20, -20, 90) cm in the vicon frame. Corner order follows the
+         convention used by marker 0 in room.xml: (+x,-y) (+x,+y) (-x,+y) (-x,-y).
+         CHECK THE Z: 90 cm is not the floor if the vicon origin is on the
+         floor. If you meant the floor, this is 0 and the 90 belongs to one of
+         the horizontal axes. -->
+    <marker index="1" status="1">
+        <corner x="-13.5" y="-26.5" z="90" />
+        <corner x="-13.5" y="-13.5" z="90" />
+        <corner x="-26.5" y="-13.5" z="90" />
+        <corner x="-26.5" y="-26.5" z="90" />
+    </marker>
+
+</multimarker>

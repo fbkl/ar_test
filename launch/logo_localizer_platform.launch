@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!-- Camera pose from the logo on the wall, instead of a printed fiducial.
+
+     The logo is 130 cm wide, flat, high contrast and permanently installed,
+     which makes it a perfectly good planar target. It is not a fiducial, so
+     ar_track_alvar cannot use it at all (MarkerData only fills in an integer id
+     for MARKER_CONTENT_TYPE_NUMBER, Marker.cpp:1203) - hence natural features.
+
+     Measure `width` on the wall with a tape: it is the width of the artwork
+     itself, edge of ink to edge of ink, not of any surrounding white.
+
+       roslaunch ar_test logo_localizer.launch image:=/link_5/image_raw debug:=true
+-->
+<launch>
+    <arg name="camera" default="link_5" />
+    <arg name="image" default="$(arg camera)/cam0/image_raw" />
+    <arg name="camera_info" default="$(arg camera)/cam0/camera_info" />
+    <arg name="width" default="1.30" doc="installed width of the logo, metres" />
+    <arg name="child_frame" default="hvl_logo" />
+    <arg name="debug" default="false" doc="publish ~debug/image_raw with the outline" />
+    <arg name="max_rate" default="3.0" doc="Hz; a 640x480 frame costs ~310 ms at upsample 3" />
+    <!-- link_5 is a D435i infra1 stream: 640x480 at fx=385, so 1.30 m of logo
+         at 2.70 m is only ~185 px across. At upsample 1 that yields a 4.9 deg
+         orientation sigma and the gate refuses it, which is what "it does not
+         find the logo well" was. 3x gets it to 1.4 deg with 196 inliers. -->
+    <arg name="upsample" default="3.0" doc="enlarge the frame before detecting" />
+    <arg name="node_name" default="logo_localizer" />
+
+    <node pkg="ar_test" type="logo_localizer_node.py" name="$(arg node_name)" output="screen">
+        <param name="image" value="$(arg image)" />
+        <param name="camera_info" value="$(arg camera_info)" />
+        <param name="width" value="$(arg width)" />
+        <param name="child_frame" value="$(arg child_frame)" />
+        <param name="debug_image" value="$(arg debug)" />
+        <param name="max_rate" value="$(arg max_rate)" />
+        <param name="upsample" value="$(arg upsample)" />
+        <!-- The gates. A detection that fails any of them is dropped with a
+             reason on the log rather than published; see test_logo_tracker.py
+             for what each one is worth. -->
+        <param name="min_inliers" value="15" />
+        <param name="max_rms_px" value="3.0" />
+        <param name="max_rot_sigma_deg" value="3.0" />
+    </node>
+</launch>
