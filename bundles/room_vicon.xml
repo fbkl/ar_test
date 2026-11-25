@@ -14,33 +14,71 @@
   never has to exist physically. The pose the node then publishes is already
   in the vicon frame and needs no registration at all.
 
+  That trick is verified against the source, not assumed. FindMarkerBundlesNoKinect.cpp:316
+  publishes the master marker's pose "whether they are visible or not, but only if
+  at least 1 marker from their bundle is currently seen", and MultiMarker.cpp:166
+  makes the FIRST marker in this file the master. So marker 0 stays first, forever.
+
   Units: cm, to match the other bundles here. Markers are 13 cm (half = 6.5).
 
-  TODO markers 11 and 12: their vicon coordinates are not known yet. Do not
-  copy the numbers from room.xml, because those are relative to marker 0, not vicon,
-  and mixing the two frames in one file is wrong in a way nothing will warn
-  you about. Easiest way to get them: stick three retroreflective markers on
-  three corners of each AR marker and read the positions straight off vicon,
-  in mm, then divide by 10.
+  ############  markers="N" IS LOAD-BEARING. COUNT IT.  ############
+  MultiMarker::LoadXML (MultiMarker.cpp:153) loops over the markers attribute,
+  i from 0 to n_markers, and SILENTLY IGNORES every <marker> past the Nth.
+  It does not warn, it does not fail, the bundle just quietly has fewer markers
+  than you wrote. If you add a marker and forget this number, you will spend an
+  afternoon wondering why alvar cannot see a marker that is plainly in frame.
+  #################################################################
 
-  2026-11-19: that is now half done. Three retroreflective markers went on the
-  omron platform base, around the AR marker, and vicon has them to a fraction
-  of a millimetre — config/vicon_bodies/omron_platform.yaml, published live as
-  room -> omron_platform by vicon_body_tf.py.
+  2026-11-25, marker 11 (the omron platform marker) is MEASURED and in.
+  Three retroreflective markers sit around it on the platform base, placed at a
+  nominal 17 cm spacing, and vicon has them to a fraction of a millimetre in
+  config/vicon_bodies/omron_platform.yaml (published live as room to omron_platform
+  by vicon_body_tf.py). Measured legs came out 16.726 and 16.949 cm at 89.12 deg,
+  so 2.7 mm and 0.5 mm short of the nominal 17 and 0.88 deg off square: sticker
+  placement slop, nothing more. The corners below come from an exact orthonormal
+  frame fitted to those two legs (polar decomposition, so neither leg is
+  privileged, each axis moved 0.441 deg), centred on the midpoint of the
+  retro square's diagonal, which is (-59.6037, -196.2659, 52.5033) cm.
 
-  What is NOT known is where they sit relative to the printed marker, which is
-  the whole difference between a platform pose and a bundle pose. The three do
-  make a square corner (89.12 deg, sides 167.3 and 169.5 mm), so IF they are
-  three corners of a square concentric with the marker then its centre is at
-  (-59.60, -196.27, 52.50) cm in the room frame and its plane normal is
-  [-0.0266, -0.9994, 0.0223]. That is a guess about where they were stuck, so
-  it is NOT written into this file. Confirm the placement, or read the offset
-  off a frame where link_3 sees the logo and this bundle at once, and then the
-  numbers go in below. doc/vicon_bodies.md has both routes.
+  THE ONE ASSUMPTION LEFT: that the 17 cm retro square is CONCENTRIC with the
+  13 cm printed marker. A 17 cm square around a 13 cm marker leaves a 2 cm
+  border all round, which is the obvious way to stick them, but it is still an
+  assumption about where they were stuck. If the centre is off, every camera
+  calibrated through this marker is off by the same amount, rigidly, with no
+  residual to warn you.
+
+  THE OTHER THING THAT CANNOT BE MEASURED FROM VICON: which physical corner is
+  alvar's corner 0. The plane, the centre, the size and the winding below are
+  all pinned down exactly. The STARTING corner is not. It encodes how the
+  printout is rotated on the platform, and retroreflective markers know nothing
+  about the printed pattern. There are four candidates and three of them are
+  wrong by a multiple of 90 deg about the plane normal.
+  HOW TO TELL: calibrate, then look at room to link_3_localmap. A wrong start
+  corner shows up as the whole camera being rotated 90 or 180 deg about
+  [+0.027, +0.999, -0.022], which is unmissable in rviz, and tf_compare reports
+  it as tens of degrees rather than tenths. Fix by cyclically shifting the four
+  <corner> lines below (move the first one to the bottom) and recalibrating.
+  The alternatives are written out in doc/vicon_bodies.md so you do not have to
+  recompute them.
+
+  TODO marker 12: still not measured. Do not copy its numbers from room.xml,
+  because those are relative to marker 0 there, not to vicon, and mixing the two
+  frames in one file is wrong in a way nothing will warn you about. Same recipe
+  as marker 11: three retroreflective markers around it, read vicon in mm,
+  divide by 10. doc/vicon_bodies.md has both routes.
+
+  REMOVED 2026-11-25: a "front room marker" at index 1, centred near
+  (-20, -20, 90) cm. That was a placeholder invented to show the file's shape,
+  never a measurement, and a fabricated marker in a bundle is worse than a
+  missing one. If alvar ever saw a real marker 1 it would fold a made-up
+  position into the bundle pose and corrupt every calibration downstream,
+  silently. Put it back when it has been measured, and bump markers= when you do.
 -->
 <multimarker markers="2">
 
-    <!-- Virtual origin: the vicon origin itself. Never printed, never seen. -->
+    <!-- Virtual origin: the vicon origin itself. Never printed, never seen.
+         MUST STAY FIRST. Being first is what makes it the master, and the
+         master is the frame alvar names via proper_names. -->
     <marker index="0" status="1">
         <corner x="6.5"  y="-6.5" z="0" />
         <corner x="6.5"  y="6.5"  z="0" />
@@ -48,23 +86,24 @@
         <corner x="-6.5" y="-6.5" z="0" />
     </marker>
 
-    <!-- Front room marker, lying flat and facing up (+z), centre at
-         (-20, -20, 90) cm in the vicon frame. Corner order follows the
-         convention used by marker 0 in room.xml: (+x,-y) (+x,+y) (-x,+y) (-x,-y).
-         CHECK THE Z: 90 cm is not the floor if the vicon origin is on the
-         floor. If you meant the floor, this is 0 and the 90 belongs to one of
-         the horizontal axes. -->
-    <marker index="1" status="1">
-        <corner x="-13.5" y="-26.5" z="90" />
-        <corner x="-13.5" y="-13.5" z="90" />
-        <corner x="-26.5" y="-13.5" z="90" />
-        <corner x="-26.5" y="-26.5" z="90" />
-    </marker>
+    <!-- Omron platform marker, 13 cm, measured 2026-11-25 (see header).
+         Centre  (-59.6037, -196.2659, 52.5033) cm
+         'right' [-0.9996, +0.0265, -0.0062]
+         'up'    [-0.0056, +0.0225, +0.9997]   (1.33 deg off true vertical)
+         normal  [+0.0266, +0.9994, -0.0223]   (faces the vicon origin)
+         Corner order is alvar's own, from MultiMarker::PointCloudCorners3d
+         (MultiMarker.cpp:259): j0 (-,-), j1 (+,-), j2 (+,+), j3 (-,+) in the
+         marker's own right/up axes. Counterclockwise seen from in front.
+         NB that function has a real bug. The j==0 case has its assignments
+         commented out and leaves corner 0 at (0,0), with an `int zzzz = 2;`
+         sitting where the code should be. It only bites bundles alvar
+         GENERATES, not hand-written ones like this, but do not trust a bundle
+         it saved for you. -->
     <marker index="11" status="1">
-        <corner x="-67.98"  y="-195.65" z="61.24" />
-        <corner x="-67.91"  y="-195.28" z="44.52" />
-        <corner x="-51.31"  y="-196.33" z="61.47" />
-        <corner x="-51.21"  y="-196.11" z="44.56" />
+        <corner x="-53.07" y="-196.58" z="46.05" />
+        <corner x="-66.06" y="-196.24" z="45.96" />
+        <corner x="-66.14" y="-195.95" z="58.96" />
+        <corner x="-53.14" y="-196.29" z="59.04" />
     </marker>
 
 </multimarker>
