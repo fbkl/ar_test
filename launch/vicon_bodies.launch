@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!-- Things vicon can see but cannot name.
+
+     Nexus only labels markers belonging to a subject in the model, so the
+     markers stuck on the wall logo and on the omron platform arrive unlabelled
+     and unordered. config/vicon_bodies/*.yaml stores each constellation and
+     vicon_body_tf.py finds it again in the cloud; see doc/vicon_bodies.md.
+
+     Publishes, into the room frame:
+         hvl_logo_vicon            the logo, live, from its three markers
+         hvl_logo_vicon_surveyed   where it was on 2026-11-19 (static)
+         omron_platform            the platform, live
+         omron_platform_surveyed   where it was parked on 2026-11-19 (static)
+     and, unless static_logo:=false, the static room -> hvl_logo that the
+     camera side needs.
+
+     This runs on the main pc. It has to: /vicon/markers only exists here, and
+     unlike the camera streams it is a few hundred bytes a frame.
+
+       roslaunch ar_test vicon_bodies.launch
+-->
+<launch>
+    <arg name="bodies" default="package://ar_test/config/vicon_bodies"
+         doc="directory, or a comma-separated list of body yaml files" />
+    <arg name="rate" default="5.0" doc="Hz; none of these things move fast" />
+    <arg name="topic" default="/vicon/markers" />
+    <arg name="static_logo" default="true"
+         doc="also publish the surveyed static room -> hvl_logo" />
+    <arg name="latch_after" default="0"
+         doc="publish N fits then latch them static; 0 keeps it live" />
+
+    <node pkg="ar_test" type="vicon_body_tf.py" name="vicon_body_tf" output="screen">
+        <param name="bodies" value="$(arg bodies)" />
+        <param name="rate" value="$(arg rate)" />
+        <param name="topic" value="$(arg topic)" />
+        <param name="latch_after" value="$(arg latch_after)" />
+        <!-- A fit worse than this is refused rather than published. Vicon
+             residuals on a rigid body are tens of microns, so 10 mm means
+             something is wrong (a marker knocked, a stray reflection matched
+             in place of a real one) and a wrong tf is worse than none. -->
+        <param name="max_rms_mm" value="10.0" />
+    </node>
+
+    <include file="$(find ar_test)/launch/hvl_logo_room.launch"
+             if="$(arg static_logo)" />
+</launch>

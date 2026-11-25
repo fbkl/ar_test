@@ -1,0 +1,89 @@
+<?xml version="1.0"?>
+<!-- The wall logo as a room-calibration target, alongside the alvar bundle.
+
+     What this adds over logo_localizer.launch is the frame calib_room.py
+     actually wants. It publishes
+
+         {camera}_infra1_optical_frame -> {camera}_room
+
+     where {camera}_room is the VICON ROOM ORIGIN seen through the logo, not
+     the logo's own frame. Renaming the logo frame to {camera}_room instead
+     would be wrong twice over — the logo frame is Y-up with Z out of the
+     wall, so (1) it is 90 degrees from the frame the alvar cameras calibrate
+     into, and (2) calib_room.py keeps only the yaw of what it reads, which is
+     valid only for a Z-up frame. test_vicon_bodies.py checks both ends of the
+     composition. The long version is in scripts/logo_localizer_node.py.
+
+     The upshot: a camera calibrated off the logo and a camera calibrated off
+     the omron AR bundle land in the SAME room, as long as the bundle is also
+     referred to vicon (bundles/room_vicon.xml, doc/vicon_bodies.md).
+
+     Then, exactly as before:
+         rosservice call /link_5/calib
+
+     WHERE THIS RUNS. Unlike alvar, this one is fine on the main pc, because
+     the logo does not move and one frame a second is plenty. What is NOT fine
+     is pulling a 30 Hz raw stream across the wifi to do it, so a
+     topic_tools/throttle is placed next to the camera (machine:=) and only a
+     compressed frame per second crosses the hop: ~25 kB against a measured
+     127 kB/s. Leave machine unset and the throttle runs here, which costs the
+     full stream and is only sensible on the bench.
+
+       roslaunch ar_test logo_localizer_room.launch camera_name:=link_5 machine:=pi5
+     rosservice call /link_5/calib
+-->
+<launch>
+    <arg name="camera_name" default="link_5" />
+    <arg name="machine" default="" doc="pi to put the throttle on; see machines.xml" />
+    <arg name="cam" default="cam0" />
+    <arg name="rate" default="2.0" doc="Hz off the camera. A VGA mono JPEG off these
+                                        cameras measures 27 kB, so 2 Hz is 54 kB/s
+                                        against a measured 127 kB/s of wifi." />
+    <arg name="output" default="room"
+         doc="room (the alvar-style frame, needs no rotation) | logo | both" />
+    <arg name="width" default="1.2965" doc="surveyed ink width, see config/hvl_logo_survey.yaml" />
+    <arg name="survey" default="package://ar_test/config/hvl_logo_survey.yaml" />
+    <arg name="debug" default="false" />
+    <arg name="slow_topic" default="logo_slow/compressed" />
+
+    <include file="$(find vio_launch)/launch/includes/machines.xml" />
+
+    <group ns="$(arg camera_name)">
+        <node name="logo_throttle" pkg="topic_tools" type="throttle"
+              args="messages $(arg cam)/image_raw/compressed $(arg rate) $(arg slow_topic)"
+              machine="$(arg machine)" if="$(eval arg('machine') != '')" />
+        <node name="logo_throttle" pkg="topic_tools" type="throttle"
+              args="messages $(arg cam)/image_raw/compressed $(arg rate) $(arg slow_topic)"
+              if="$(eval arg('machine') == '')" />
+
+        <node pkg="ar_test" type="logo_localizer_node.py" name="logo_localizer"
+              output="screen">
+            <param name="image" value="$(arg slow_topic)" />
+            <param name="compressed" value="true" />
+            <param name="camera_info" value="$(arg cam)/camera_info" />
+            <param name="width" value="$(arg width)" />
+            <param name="survey" value="$(arg survey)" />
+
+            <!-- Default output: {camera}_room, exactly what calib_room.py
+                 reads and in the same convention ar_track_alvar hands it.
+                 output:=both adds the logo's own frame under a camera-specific
+                 name, so it cannot collide with the static room -> hvl_logo. -->
+            <param name="camera" value="$(arg camera_name)" />
+            <param name="output" value="$(arg output)" />
+            <param name="child_frame" value="$(arg camera_name)_hvl_logo" />
+
+            <param name="debug_image" value="$(arg debug)" />
+            <!-- The throttle already decides the rate; this only stops a burst
+                 being processed back to back if the throttle hiccups. -->
+            <param name="max_rate" value="$(arg rate)" />
+            <param name="min_inliers" value="15" />
+            <param name="max_rms_px" value="3.0" />
+            <param name="max_rot_sigma_deg" value="3.0" />
+        </node>
+
+        <node name="calib_node" pkg="ar_test" type="calib_room.py"
+              respawn="false" output="screen">
+            <param name="camera" value="$(arg camera_name)" />
+        </node>
+    </group>
+</launch>

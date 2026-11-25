@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Where the wall logo is in the room, surveyed in vicon on 2026-11-19.
+
+     The numbers come from config/hvl_logo_survey.yaml; regenerate both with
+     scripts/survey_logo.py if the logo is ever remounted. Launch this next to
+     the localiser and the camera pose closes against the vicon room frame.
+
+     'room' IS the vicon/map origin. Publishing room -> hvl_logo (not map ->)
+     keeps the logo inside the same frame calib_room.py calibrates cameras into.
+-->
+<launch>
+    <arg name="parent" default="room" />
+    <arg name="child"  default="hvl_logo" />
+
+    <node pkg="tf2_ros" type="static_transform_publisher" name="hvl_logo_tf"
+          args="0.24743 2.79077 2.07050 0.698438 -0.024224 -0.022110 0.714919 $(arg parent) $(arg child)" />
+</launch>

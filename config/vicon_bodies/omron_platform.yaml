@@ -1,0 +1,37 @@
+# Surveyed 2026-11-19 14:54:40 by scripts/survey_vicon_body.py.
+# Body frame: the room frame as of this survey (room -> body is identity now)
+# 2026-11-20: `room` was moved onto the vicon origin (it used to sit at
+# vicon (-1,0,0)). markers_m shifted by -1.0 in x with it, so the body frame
+# still IS the room frame and identity still means 'has not been moved'.
+# Regenerate with the same --near/--pick if the markers are ever replaced.
+# See doc/vicon_bodies.md.
+
+name: omron_platform
+frame: omron_platform
+parent: room
+# Where `parent` sits in vicon's own world frame, metres. The node
+# subtracts this from every marker before matching, so this file and
+# the node cannot disagree about which frame the template is in.
+room_in_map: [0.000000, 0.000000, 0.000000]
+surveyed: "2026-11-19 14:54:40"
+
+# Marker positions in the BODY frame, metres. Order matters only
+# in that it has to stay the same as `reference`.
+markers_m:
+  - [   -0.679457,    -1.958571,     0.608595]
+  - [   -0.512616,    -1.966747,     0.441472]
+  - [   -0.512268,    -1.962976,     0.610924]
+
+# Where the body sat when it was surveyed -- the 'typical' pose.
+# The matcher uses it to break ties on the first frame, and
+# tf_compare.py uses it to say how far the thing has since moved.
+reference:
+  translation: [0.000000, 0.000000, 0.000000]
+  rotation_xyzw: [0.000000, 0.000000, 0.000000, 1.000000]
+
+match:
+  tol_m: 0.0010        # pairwise distance slack; vicon sd is ~0.4 mm
+  min_markers: 3
+
+note: >
+  Three retroreflective markers on the omron platform base, around the AR marker that bundle room.xml tracks. The platform rolls; it is parked on its extended feet, so room -> omron_platform is identity at survey time and reads afterwards as how far it has been moved.

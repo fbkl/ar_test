@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!-- How far the optical chain has drifted from vicon, as a number per second.
+
+     Three comparisons, and they do not measure the same kind of thing:
+
+       logo_watchdog     live vicon vs the static survey of the same logo.
+                         Both sides are vicon, so this is not accuracy, it is
+                         a tripwire: zero on survey day, and anything over a
+                         few mm later means a marker was knocked off, the
+                         artwork was bumped, or a vicon camera moved.
+
+       platform_parked   the omron platform against where it was parked. It
+                         is on extended feet and nobody is supposed to move
+                         it; this says whether that is still true.
+
+       link_5_room       the room as this camera currently believes it to be,
+                         against the room. Zero by construction at the moment
+                         calib_room.py runs, because that is what the
+                         calibration solved for. What it measures from then on
+                         is rovio's drift plus the logo detection noise plus
+                         whatever is wrong with the survey, and it cannot
+                         separate them. It is still the number that says
+                         whether a session's data is worth keeping.
+
+     Needs vicon_bodies.launch, and for the third one a calibrated camera.
+
+       roslaunch ar_test vicon_vs_vision.launch
+       rostopic echo /tf_compare/link_5_logo/error     # mm, deg, age
+-->
+<launch>
+    <arg name="camera_name" default="link_5" />
+
+    <node pkg="ar_test" type="tf_compare.py" name="tf_compare" output="screen">
+        <param name="rate" value="5.0" />
+        <param name="report_every" value="10.0" />
+        <rosparam param="compare" subst_value="True">
+            - {name: logo_watchdog,   a: hvl_logo_vicon_surveyed, b: hvl_logo_vicon}
+            - {name: platform_parked, a: omron_platform_surveyed, b: omron_platform}
+            - {name: $(arg camera_name)_room, a: room, b: $(arg camera_name)_room}
+        </rosparam>
+    </node>
+</launch>

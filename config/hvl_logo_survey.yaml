@@ -1,0 +1,67 @@
+# Survey of the HVL Robotics logo on the lab wall, in the vicon world frame.
+# Measured 2026-11-19: three retroreflective markers stuck on the artwork, read
+# off /vicon/markers unlabelled while the robot sat under a blanket (so all 24
+# test07 markers were occluded and exactly these three were visible).
+#
+# Regenerate with:
+#   rosrun ar_test survey_logo.py --annotated <png with red dots> --out <this file>
+# See doc/logo_localizer.md for what each number is worth.
+
+hvl_logo:
+  # ---- scale -------------------------------------------------------------
+  # Fitted, not tape-measured: a similarity transform from the reference PNG's
+  # ink pixels onto the three vicon markers. The three pairwise px/mm ratios
+  # were 3.6637 / 3.6888 / 3.6936, a 0.8% spread which is entirely how
+  # accurately the markers were stuck on the drawn landmarks -- vicon itself is
+  # sub-mm. So the scale is good to about 0.5%, i.e. 1.2965 +- 0.006 m.
+  # Five figures are for file-to-file consistency, not for accuracy.
+  m_per_px: 0.000271680
+  width: 1.2965            # 4772 px of ink
+  height: 0.8115           # 2987 px of ink
+
+  # ---- pose --------------------------------------------------------------
+  # Origin at the centre of the ink, X right along the wall, Y up, Z out of the
+  # wall -- the same frame logo_tracker.py solves for. Since 2026-11-20 'room'
+  # IS the vicon/map origin (it used to sit at (-1, 0, 0)), so translation and
+  # translation_in_map are now the same numbers. If you ever move `room` again,
+  # every value below moves with it -- see doc/vicon_bodies.md.
+  parent: room
+  child: hvl_logo
+  translation: [0.24743, 2.79077, 2.07050]
+  rotation_xyzw: [0.698438, -0.024224, -0.022110, 0.714919]
+  translation_in_map: [0.24743, 2.79077, 2.07050]
+
+  # The markers stand off the vinyl by their own radius, so the fitted plane is
+  # the MARKER plane; the ink plane is this far behind it along +Z_logo.
+  # logo_tracker.py solves for the INK plane, so until this is set the two
+  # disagree by the standoff (~1 cm). 0.0 means "not measured", not "zero".
+  marker_standoff: 0.0
+
+  # ---- what the fit proves ----------------------------------------------
+  # None of this was constrained; it fell out of the fit, which is why the
+  # correspondence and the scale can be trusted:
+  #   artwork roll about its normal    0.21 deg   (hung level)
+  #   wall normal in vicon      [-0.0655, -0.9976, 0.0232]
+  #   logo centre above the floor      2.0705 m
+  #   wall yaw vs the vicon X axis    -3.5 deg
+  # The weak axis is the plane's tilt out of vertical, which reads 1.35 deg.
+  # Three near-coplanar markers barely constrain it, and a 4 mm placement error
+  # over the 0.4 m vertical spread is already 0.6 deg -- so treat this as
+  # "hung roughly plumb", and let the camera supply orientation (it is good to
+  # 1.0-1.5 deg) while vicon supplies position.
+  residuals_mm: [1.62, 4.25, 3.23]
+
+  # ---- repeatability -----------------------------------------------------
+  # Within a run: sd 0.02-0.20 mm per marker over 200 frames.
+  # Across five runs over ~40 min: the scale is stable to 0.005%, but the pose
+  # drifts monotonically -- y +0.6 mm and the plumb angle 1.26 -> 1.35 deg over
+  # ten minutes, and the very first capture (30 min before the rest) sat 5 mm
+  # away in y before settling. Sub-millimetre and far below the 0.5% scale
+  # error, but if a survey ever disagrees by more than a few mm, the markers
+  # have moved or a vicon camera has been knocked.
+
+  # ---- raw survey, so this is reproducible without redoing it ------------
+  correspondence:
+    - {dot_px: [  86.46, 3272.61], vicon_mm: [-396.24, 2823.52, 1662.66], where: "bottom-left corner of the H"}
+    - {dot_px: [3414.48, 1846.54], vicon_mm: [ 508.12, 2773.16, 2057.98], where: "on the robot-arm graphic, upper right"}
+    - {dot_px: [4842.56, 2968.54], vicon_mm: [ 890.10, 2741.15, 1750.13], where: "upper outer edge of the final s"}

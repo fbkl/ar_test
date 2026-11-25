@@ -1,0 +1,34 @@
+# Surveyed 2026-11-19 14:54:44 by scripts/survey_vicon_body.py.
+# Body frame: hvl_logo_survey.yaml:hvl_logo
+# Regenerate with the same --near/--pick if the markers are ever replaced.
+# See doc/vicon_bodies.md.
+
+name: hvl_logo_vicon
+frame: hvl_logo_vicon
+parent: room
+# Where `parent` sits in vicon's own world frame, metres. The node
+# subtracts this from every marker before matching, so this file and
+# the node cannot disagree about which frame the template is in.
+room_in_map: [0.000000, 0.000000, 0.000000]
+surveyed: "2026-11-19 14:54:44"
+
+# Marker positions in the BODY frame, metres. Order matters only
+# in that it has to stay the same as `reference`.
+markers_m:
+  - [   -0.646773,    -0.407660,    -0.002852]
+  - [    0.260314,    -0.014854,    -0.002568]
+  - [    0.642497,    -0.322811,     0.002360]
+
+# Where the body sat when it was surveyed -- the 'typical' pose.
+# The matcher uses it to break ties on the first frame, and
+# tf_compare.py uses it to say how far the thing has since moved.
+reference:
+  translation: [0.247430, 2.790770, 2.070500]
+  rotation_xyzw: [0.698438, -0.024224, -0.022110, 0.714919]
+
+match:
+  tol_m: 0.0040        # pairwise distance slack; vicon sd is ~0.4 mm
+  min_markers: 3
+
+note: >
+  The same three markers that fixed the logo scale and pose on 2026-11-19, stored in the logo frame itself. So room -> hvl_logo_vicon is the live vicon version of the static transform in hvl_logo_room.launch, and the two can be subtracted.
