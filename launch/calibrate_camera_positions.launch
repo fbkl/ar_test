@@ -65,7 +65,7 @@
 			<remap from="camera_info" to="$(arg cam_info_topic)"/>
 		</node>
 		<!-- says out loud when this camera CANNOT be calibrated (marker clipped / alvar down / clock skew). shows under 'AR Markers' -->
-		<node name="ar_visibility" pkg="diagnostics_schema" type="ar_visibility.py" respawn="true" output="log">
+		<node name="ar_visibility" pkg="diagnostics_schema" type="ar_visibility.py" respawn="false" output="log">
 			<param name="camera" value="$(arg camera_name)"/>
 		</node>
 		<node name="calib_node" pkg="ar_test" type="calib_room.py" respawn="false" output="screen" if="false">

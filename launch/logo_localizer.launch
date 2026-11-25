@@ -1,21 +1,32 @@
 <?xml version="1.0"?>
 <!-- Camera pose from the logo on the wall, instead of a printed fiducial.
 
-     The logo is 130 cm wide, flat, high contrast and permanently installed,
+     The logo is 1.2965 m wide, flat, high contrast and permanently installed,
      which makes it a perfectly good planar target. It is not a fiducial, so
      ar_track_alvar cannot use it at all (MarkerData only fills in an integer id
      for MARKER_CONTENT_TYPE_NUMBER, Marker.cpp:1203) - hence natural features.
 
-     Measure `width` on the wall with a tape: it is the width of the artwork
-     itself, edge of ink to edge of ink, not of any surrounding white.
+     SCALE. `width` is the full ink width of the artwork, and it is not a tape
+     measurement — the artwork has no square corner to hook a tape on. It was
+     surveyed in vicon on 2026-11-19: three retroreflective markers on the
+     logo, matched to the reference PNG by their pairwise distances, fitted
+     with a similarity transform. 2.71680e-4 m/px => 1.2965 x 0.8115 m, good
+     to about 0.5% (vicon is sub-mm; the error is where the markers were stuck).
+
+     config/hvl_logo_survey.yaml carries that fit and the logo's pose in the
+     room frame; launch/hvl_logo_room.launch publishes it. Redo both with
+     scripts/survey_logo.py if the logo is ever remounted.
 
        roslaunch ar_test logo_localizer.launch image:=/link_5/image_raw debug:=true
 -->
 <launch>
     <arg name="image" default="/camera/image_raw" />
     <arg name="camera_info" default="/camera/camera_info" />
-    <arg name="width" default="1.30" doc="installed width of the logo, metres" />
-    <arg name="child_frame" default="hvl_logo" />
+    <arg name="width" default="1.2965" doc="ink width of the logo, metres; surveyed, see the note above" />
+    <arg name="camera_name" default="camera" doc="names the {camera}_room output" />
+    <arg name="output" default="room"
+         doc="room (alvar-style, needs no rotation) | logo (the raw measurement) | both" />
+    <arg name="child_frame" default="hvl_logo" doc="only used by output=logo|both" />
     <arg name="debug" default="false" doc="publish ~debug/image_raw with the outline" />
     <arg name="max_rate" default="10.0" doc="Hz; a frame costs ~50 ms at VGA, ~110 ms at 720p" />
     <arg name="node_name" default="logo_localizer" />
@@ -24,6 +35,8 @@
         <param name="image" value="$(arg image)" />
         <param name="camera_info" value="$(arg camera_info)" />
         <param name="width" value="$(arg width)" />
+        <param name="camera" value="$(arg camera_name)" />
+        <param name="output" value="$(arg output)" />
         <param name="child_frame" value="$(arg child_frame)" />
         <param name="debug_image" value="$(arg debug)" />
         <param name="max_rate" value="$(arg max_rate)" />

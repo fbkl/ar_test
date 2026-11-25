@@ -47,7 +47,7 @@ child_frame_id = f"{camera}_room" ## maybe this is map and i need to publish the
 ## diagnostics_schema/ar_visibility.py shows the same thing live under 'AR Markers'.
 from ar_track_alvar_msgs.msg import AlvarMarkers
 SEEN_TIMEOUT = 1.0     # s, local clock
-SAMPLING_TIMEOUT = 5.0 # s, to collect all 10 distinct detections
+SAMPLING_TIMEOUT = 10.0 # s, to collect all 10 distinct detections, we need more time for the slow logo node though, which is running at 2hz instead of 8hz from alvar
 last_seen_arrival = None
 
 def ar_callback(msg):

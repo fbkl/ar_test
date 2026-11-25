@@ -22,6 +22,21 @@
   you about. Easiest way to get them: stick three retroreflective markers on
   three corners of each AR marker and read the positions straight off vicon,
   in mm, then divide by 10.
+
+  2026-11-19: that is now half done. Three retroreflective markers went on the
+  omron platform base, around the AR marker, and vicon has them to a fraction
+  of a millimetre — config/vicon_bodies/omron_platform.yaml, published live as
+  room -> omron_platform by vicon_body_tf.py.
+
+  What is NOT known is where they sit relative to the printed marker, which is
+  the whole difference between a platform pose and a bundle pose. The three do
+  make a square corner (89.12 deg, sides 167.3 and 169.5 mm), so IF they are
+  three corners of a square concentric with the marker then its centre is at
+  (-59.60, -196.27, 52.50) cm in the room frame and its plane normal is
+  [-0.0266, -0.9994, 0.0223]. That is a guess about where they were stuck, so
+  it is NOT written into this file. Confirm the placement, or read the offset
+  off a frame where link_3 sees the logo and this bundle at once, and then the
+  numbers go in below. doc/vicon_bodies.md has both routes.
 -->
 <multimarker markers="2">
 
