@@ -185,3 +185,76 @@ rosrun ar_test survey_vicon_body.py --name omron_platform \
 body, rewritten whole each run, so a re-survey clobbers one body's notes rather
 than everyone's. Then run `test_vicon_bodies.py`, which checks the files on
 disk as well as the geometry.
+
+## From three retroreflective markers to a bundle marker
+
+What vicon gives you is three dots on a platform. What `room_vicon.xml` wants is
+the four corners of a printed 13 cm alvar marker, in vicon coordinates. Getting
+from one to the other is four steps, and only three of them have a unique answer.
+
+Worked for the omron platform, 2026-11-25, from `config/vicon_bodies/omron_platform.yaml`:
+
+1. **Find the right-angle vertex.** Three corners of a square give two short
+   legs and one long diagonal. Here: 16.726, 16.949 and 23.629 cm, so the
+   diagonal runs P0..P1 and the corner is P2. Nominal spacing was 17 cm, so the
+   legs are 2.7 mm and 0.5 mm short and the corner is 89.12 deg: sticker slop.
+2. **Centre = midpoint of the diagonal.** `0.5 * (P0 + P1)` =
+   `(-59.6037, -196.2659, 52.5033)` cm. This is the robust one; it uses only the
+   two diagonal markers and does not care that the legs disagree with the nominal.
+3. **Build an exact orthonormal in-plane frame.** Do not Gram-Schmidt, because
+   that privileges whichever leg you put first and dumps all the error onto the
+   second. Stack the two normalised legs as columns of a 3x2 matrix, take the
+   SVD, and multiply `U @ Vt`: that is the nearest orthonormal pair, and it
+   splits the 0.88 deg of non-squareness evenly (0.441 deg each). Name the axis
+   closest to +z `up`, flip it to point up, and set `normal = right x up` with
+   the sign chosen so the normal faces the vicon origin, since that is where the
+   arm and the cameras are.
+4. **Corners at centre +/- 6.5 cm along each axis**, in alvar's order.
+
+The order is not a matter of taste. `MultiMarker::PointCloudCorners3d`
+(`MultiMarker.cpp:259`) is the function alvar uses to generate bundle corners
+from a pose, and it goes `j0 (-,-)`, `j1 (+,-)`, `j2 (+,+)`, `j3 (-,+)` in the
+marker's own right/up axes: counterclockwise, seen from in front of the marker.
+A cyclic shift of those four lines is a 90 deg rotation of the marker about its
+own normal, so the list is not interchangeable.
+
+Watch out for two traps in that file. `PointCloudCorners3d` has its `j == 0`
+assignments commented out and leaves corner 0 at `(0, 0)` with an `int zzzz = 2;`
+in place of the code, so a bundle alvar *saves* has a broken first corner.
+And `LoadXML` (`MultiMarker.cpp:153`) reads exactly `markers="N"` entries and
+silently drops the rest, so that attribute has to match the number of
+`<marker>` elements or markers vanish with no warning at all.
+
+### The part no measurement can settle
+
+Steps 1 to 4 pin down the plane, the centre, the size and the winding. They
+cannot tell you **which physical corner is alvar's corner 0**, because that is
+set by how the printout is rotated on the platform and the retroreflective
+markers were stuck on without reference to the printed pattern. Three of the
+four candidates are wrong by a multiple of 90 deg about the normal.
+
+Calibrate, then look. A wrong start corner rotates the whole camera by 90 or
+180 deg about `[+0.027, +0.999, -0.022]`; rviz makes that obvious and
+`tf_compare.py` reports tens of degrees instead of tenths. The four candidates
+for marker 11, in order, so nobody has to recompute them:
+
+```
+as shipped (0 deg)              rotated 90 deg
+-53.07 -196.58  46.05           -66.06 -196.24  45.96
+-66.06 -196.24  45.96           -66.14 -195.95  58.96
+-66.14 -195.95  58.96           -53.14 -196.29  59.04
+-53.14 -196.29  59.04           -53.07 -196.58  46.05
+
+rotated 180 deg                 rotated 270 deg
+-66.14 -195.95  58.96           -53.14 -196.29  59.04
+-53.14 -196.29  59.04           -53.07 -196.58  46.05
+-53.07 -196.58  46.05           -66.06 -196.24  45.96
+-66.06 -196.24  45.96           -66.14 -195.95  58.96
+```
+
+And the assumption that survives all four: that the 17 cm retro square is
+**concentric** with the 13 cm printed marker. If the stickers were not centred
+on it, every camera calibrated through this marker inherits the same rigid
+offset, and nothing in the residuals will say so. It is the same class of error
+as the old `room` at `(-1, 0, 0)`: invisible to anything that only measures
+relative geometry.
